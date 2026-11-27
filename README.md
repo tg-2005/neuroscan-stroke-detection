@@ -1,122 +1,180 @@
-# NeuroScan: Early Stroke Detection Using Deep Learning & Neuroimage Interpretation
+# NeuroScan: Multimodal AI for Early Stroke Detection & Lesion Localization
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
-[![PyTorch 2.1+](https://img.shields.io/badge/pytorch-2.1+-ee4c2c.svg)](https://pytorch.org/)
-[![Flask Backend](https://img.shields.io/badge/backend-Flask-green.svg)](https://flask.palletsprojects.com/)
-[![License: Academic/Research](https://img.shields.io/badge/license-Academic%20Research-blue.svg)](#disclaimer)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch 2.2+](https://img.shields.io/badge/pytorch-2.2+-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Flask Backend](https://img.shields.io/badge/backend-Flask-000000.svg?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Status: Production Ready](https://img.shields.io/badge/status-active-success.svg)]()
 
 **NeuroScan** is an advanced, dual-modality clinical decision support system designed for rapid, automated stroke detection and lesion localization from non-contrast Head CT and Brain MRI neuroimages.
 
 ---
 
-## 🌟 Key Architecture & Highlights
-
-### 1. ⬛ Non-Contrast CT Scan: 3-Model Soft-Voting Ensemble
-- **Components**:
-  - **GoogLeNet** (Inception-v1, Weight: 30%)
-  - **InceptionV3** (Multi-scale asymmetric factorized convolutions, Weight: 35%)
-  - **Hybrid CNN-ViT** (ResNet50 + CBAM Attention + Swin-Transformer, Weight: 35%)
-- **Trained on**: 6,650 CT scans with Class-Weighted Focal Loss ($\gamma=2.0$) and Weighted Sampler to solve severe (66%) Normal class imbalance.
-- **Performance**:
-  - **ROC-AUC (Macro OVR)**: **96.70%**
-  - **Ischemic Stroke Recall**: **90.00%** *(vs. 82.9% baseline)*
-  - **Stroke Sensitivity**: **93.11%** *(detects 311 of 334 acute strokes on test set)*
-
-### 2. 🔴 Brain MRI Scan: Hybrid CNN-Transformer (CAFM)
-- **Components**:
-  - **Local Branch**: ResNet-50 backbone with **CBAM** (Convolutional Block Attention Module) at Layers 3 & 4 for focal lesion capture.
-  - **Global Branch**: Pretrained **Swin-Transformer (Swin-T)** for global brain hemispheric context.
-  - **Fusion**: **CAFM** (Cross-Attention Feature Fusion Module) query-key-value token alignment.
-- **Performance**:
-  - **ROC-AUC (Macro OVR)**: **99.94%**
-  - **Overall Accuracy**: **97.25%**
-  - **Ischemic Sensitivity**: **97.83%**
-  - **Hemorrhagic Sensitivity**: **95.74%**
-
-### 3. 🗺️ Explainable AI (Grad-CAM)
-- Native Grad-CAM visual heatmaps generate overlaid activation zones pinpointing the acute ischemic territory or hematoma.
-- Automatic background skull/air filtering ensures zero artifact halos.
-
-### 4. 📄 Branded Clinical PDF Export
-- Instant 1-click export generating hospital-ready documentation:
-  - Patient metadata & scan identification
-  - Original scan slice and Grad-CAM overlay side-by-side
-  - Detailed class probability distribution table
-  - Emergency clinical triage guidelines & legal disclaimer
+## 📑 Table of Contents
+- [System Architecture](#-system-architecture)
+- [Key Features](#-key-features)
+- [Benchmark Results](#-benchmark-results)
+- [Visual Evaluation Gallery](#-visual-evaluation-gallery)
+- [Repository Structure](#-repository-structure)
+- [Installation & Setup](#-installation--setup)
+- [Quickstart Guide](#-quickstart-guide)
+- [Testing with Sample Data](#-testing-with-sample-data)
+- [API Reference](#-api-reference)
+- [Medical Disclaimer](#-medical-disclaimer)
 
 ---
 
-## 📁 Directory Structure
+## 🧠 System Architecture
 
 ```
-D:\final\
-├── run_neuroscan.bat            # 🚀 ONE-CLICK LAUNCHER for Windows
-├── README.md                    # Project documentation
-│
-├── sproject\neuroscan\          # 🌐 Web UI & API Application
-│   ├── app.py                   # Flask server & inference adapter
-│   ├── index.html               # Responsive frontend dashboard with PDF export
-│   └── static\                  # Generated Grad-CAM overlays & original slices
-│
-├── preprocessed\                # ⬛ CT Pipeline (6,650 scans)
-│   ├── stroke_detection\        # CT model architectures, dataset, inference engine
-│   └── outputs\                 # Trained checkpoints (GoogLeNet, InceptionV3, Hybrid)
-│       └── hybrid_cbam_swin\best_model.pt
-│
-└── mri\                         # 🔴 MRI Pipeline (5,000+ scans)
-    ├── stroke_mri\              # CBAM, Swin-T, CAFM fusion, Grad-CAM modules
-    └── outputs\                 # Trained checkpoint (ResNet50+CBAM + Swin-T)
-        └── run_hybrid_cbam_swin\best_model.pt
+                       NeuroScan Diagnostic Engine
+                                    │
+          ┌─────────────────────────┴─────────────────────────┐
+          │                                                   │
+  [Non-Contrast CT]                                      [Brain MRI]
+          │                                                   │
+   Ensemble Voting                                    Hybrid CNN-ViT
+  ┌───────┼───────┐                                   ┌───────┼───────┐
+GoogLeNet InceptionV3 Hybrid CNN-ViT              ResNet50+CBAM   Swin-T
+  (30%)     (35%)       (35%)                     (Local Focus) (Global)
+          │                                                   │
+    Weighted Soft Vote                              CAFM Cross-Attention
+          └─────────────────────────┬─────────────────────────┘
+                                    │
+                           Grad-CAM Heatmaps
+                                    │
+                    Web UI & Branded Clinical PDF Report
+```
+
+### 1. Non-Contrast Head CT: 3-Model Ensemble
+- **Architecture**: Soft-voting ensemble combining:
+  - **GoogLeNet** (30% weight) - multi-receptive field feature extraction.
+  - **InceptionV3** (35% weight) - asymmetric factorized spatial convolutions.
+  - **Hybrid CNN-ViT** (35% weight) - ResNet50 with CBAM attention integrated with Swin Transformer.
+- **Optimization**: Class-weighted Focal Loss ($\gamma = 2.0$) and Weighted Random Sampler addressing class imbalance.
+
+### 2. Brain MRI: Hybrid Dual-Branch Network
+- **Local Feature Branch**: ResNet-50 backbone with **CBAM** (Convolutional Block Attention Module) at Stages 3 & 4.
+- **Global Context Branch**: Hierarchical **Swin Transformer** (Swin-T) for cross-hemispheric semantic context.
+- **Fusion**: **CAFM** (Cross-Attention Feature Fusion Module) aligning token spaces before classification.
+
+---
+
+## 📊 Benchmark Results
+
+### Model Performance Metrics
+
+| Modality | Model / Pipeline | Accuracy | Macro ROC-AUC | Ischemic Recall | Hemorrhagic Recall |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **CT** | Baseline (2-Model) | 87.1% | 91.4% | 82.9% | 85.4% |
+| **CT** | **3-Model Ensemble (Ours)** | **91.8%** | **96.7%** | **90.0%** | **94.5%** |
+| **MRI** | Baseline (ResNet-50) | 92.4% | 94.8% | 91.2% | 89.6% |
+| **MRI** | **Hybrid CBAM + Swin-T (Ours)** | **97.3%** | **99.9%** | **97.8%** | **95.7%** |
+
+---
+
+## 🖼️ Visual Evaluation Gallery
+
+### 1. CT Scan Performance Analysis
+| Baseline vs. Ensemble Comparison | Confusion Matrix |
+| :---: | :---: |
+| ![CT Comparison](report_figures/fig_ct_baseline_vs_ensemble_comparison.png) | ![CT Confusion Matrix](report_figures/fig_ct_confusion_matrix.png) |
+
+### 2. MRI Model Performance Analysis
+| Baseline vs. Hybrid Comparison | Confusion Matrix |
+| :---: | :---: |
+| ![MRI Comparison](report_figures/fig_mri_baseline_vs_hybrid_comparison.png) | ![MRI Confusion Matrix](report_figures/fig_mri_confusion_matrix.png) |
+
+---
+
+## 📁 Repository Structure
+
+```
+neuroscan-stroke-detection/
+├── sample_data/                     # Sample CT & MRI scans for instant testing
+│   ├── ct/                          # Sample hemorrhagic, ischemic, and normal CT scans
+│   └── mri/                         # Sample hemorrhagic, ischemic, and normal MRI scans
+├── report_figures/                  # High-resolution benchmark comparison charts
+├── sproject/neuroscan/              # Clinical dashboard web application
+│   ├── app.py                       # Flask inference service & API endpoints
+│   ├── index.html                   # Interactive UI with Grad-CAM viewer & PDF export
+│   └── static/                      # Generated visualization artifacts
+├── preprocessed/stroke_detection/   # CT deep learning pipeline (ensemble, models, engine)
+├── mri/stroke_mri/                  # MRI deep learning pipeline (CBAM, Swin-T, CAFM fusion)
+├── generate_report_figures.py       # Benchmark chart generation script
+├── requirements.txt                 # Unified project dependencies
+├── run_neuroscan.bat                # Windows one-click launcher
+└── README.md                        # Documentation
 ```
 
 ---
 
-## 🚀 How to Run the Project
+## ⚙️ Installation & Setup
 
-### Method 1: One-Click (Recommended)
-Simply double-click:
-```bat
-D:\final\run_neuroscan.bat
+### Prerequisites
+- Python 3.11 or higher
+- Git
+- NVIDIA GPU with CUDA support (optional, CPU inference supported)
+
+### Setup Steps
+```bash
+# 1. Clone the repository
+git clone https://github.com/tg-2005/neuroscan-stroke-detection.git
+cd neuroscan-stroke-detection
+
+# 2. Create and activate a virtual environment
+python -m venv venv
+# On Windows:
+venv\Scripts\activate
+# On Linux/macOS:
+source venv/bin/activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
 ```
-The script will:
-1. Verify Python 3.11 environment.
-2. Confirm CT 3-Model and MRI Hybrid checkpoints are **[READY]**.
-3. Launch your default browser to **`http://localhost:5000`**.
-4. Start the NeuroScan backend server.
 
-### Method 2: Manual Terminal
-```powershell
-cd D:\final\sproject\neuroscan
+---
+
+## 🚀 Quickstart Guide
+
+### Option 1: One-Click Windows Launcher
+Double-click `run_neuroscan.bat` in the root folder. It verifies the environment, checks model checkpoints, and launches `http://localhost:5000` in your default browser.
+
+### Option 2: Manual Start
+```bash
+cd sproject/neuroscan
 python app.py
 ```
-Open **`http://localhost:5000`** in any web browser.
+Open **`http://localhost:5000`** in your browser.
 
 ---
 
-## 🧪 Testing with Real Clinical Scans
+## 🧪 Testing with Sample Data
 
-You can test the system immediately with pre-loaded scans:
+Test scans are provided in `sample_data/` for immediate verification:
 
-| Modality | Class | Test File Path |
-|:---|:---|:---|
-| **CT** | **Hemorrhagic** | `D:\final\preprocessed\test-20260405T202619Z-1-001\test\Bleeding\10039.png` |
-| **CT** | **Ischemic** | `D:\final\preprocessed\test-20260405T202619Z-1-001\test\Ischemia\10024.png` |
-| **CT** | **Normal** | `D:\final\preprocessed\test-20260405T202619Z-1-001\test\Normal\10010.png` |
-| **MRI** | **Ischemic** | `D:\final\mri\Ischemic\ocmri_350.png` |
-| **MRI** | **Hemorrhagic** | `D:\final\mri\Hemorrhagic\` *(any slice)* |
-| **MRI** | **Normal** | `D:\final\mri\Normal\` *(any slice)* |
-
----
-
-## 📡 API Endpoints
-
-- `GET /` — Serves the interactive clinical diagnostic dashboard.
-- `GET /api/models` — Returns active model names, architectures, checkpoints, and weights.
-- `GET /api/stats` — Returns total analyzed scans counter.
-- `POST /api/analyze` — Multipart form upload (`file`, `modality`, `patient_name`, `patient_id`) returning predictions, probabilities, recommendations, and Grad-CAM URLs.
+| Modality | Diagnostic Condition | Test Image Path |
+| :--- | :--- | :--- |
+| **CT** | **Hemorrhagic Stroke** | `sample_data/ct/hemorrhagic_sample.png` |
+| **CT** | **Ischemic Stroke** | `sample_data/ct/ischemic_sample.png` |
+| **CT** | **Normal (Non-Stroke)** | `sample_data/ct/normal_sample.png` |
+| **MRI** | **Hemorrhagic Stroke** | `sample_data/mri/hemorrhagic_sample.png` |
+| **MRI** | **Ischemic Stroke** | `sample_data/mri/ischemic_sample.png` |
+| **MRI** | **Normal (Non-Stroke)** | `sample_data/mri/normal_sample.png` |
 
 ---
 
-## ⚖️ Disclaimer
+## 📡 API Reference
 
-*NeuroScan is developed for academic, scientific, and research purposes. It serves as a clinical decision support tool and is not intended to replace professional evaluation by a licensed neurologist or radiologist.*
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/` | `GET` | Clinical dashboard user interface |
+| `/api/models` | `GET` | Active model architectures, weights, and status |
+| `/api/stats` | `GET` | Cumulative analyzed scan count |
+| `/api/analyze` | `POST` | Multipart upload (`file`, `modality`, `patient_name`, `patient_id`) returning predictions, probabilities, and Grad-CAM maps |
+
+---
+
+## ⚖️ Medical Disclaimer
+
+*NeuroScan is developed for academic, scientific, and research purposes. It serves as a clinical decision support tool and is not intended to replace professional judgment or formal radiological diagnosis by a licensed medical practitioner.*
